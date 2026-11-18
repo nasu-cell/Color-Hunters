@@ -101,6 +101,17 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 9020145032678137414, guid: 1b257a1c0c4abf749a4bcf0d6ed9a859, type: 3}
   m_PrefabInstance: {fileID: 6620789400566483379}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5580907531677500440 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1626530870034648491, guid: 1b257a1c0c4abf749a4bcf0d6ed9a859, type: 3}
+  m_PrefabInstance: {fileID: 6620789400566483379}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8892294261415515957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b356d139a10da5446856a7cd7eb2a43f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerStatus
 --- !u!1 &8892294261415515957 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2343563292406275718, guid: 1b257a1c0c4abf749a4bcf0d6ed9a859, type: 3}
@@ -167,6 +178,7 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 3848613674169335323}
   - {fileID: 1945461445176844588}
+  - {fileID: 5580907531677500440}
   - {fileID: 8059683587544860601}
   - {fileID: -2358773358957360799}
   ForceRemoteRenderTimeframe: 0

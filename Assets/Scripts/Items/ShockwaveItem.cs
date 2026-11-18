@@ -51,10 +51,17 @@ public class ShockwaveItem : MonoBehaviour
                 continue;
             }
 
-            if(targetController.CurrentState != PlayerState.Respawning)
+            if (targetController.CurrentState != PlayerState.Respawning)
             {
-                targetController.StartKnockback(transform.position, knockbackPower, knockbackUpPower);
-                targetStatus.Damage(damage);
+                //【変更】相手を直接動かすのではなく、相手のPCにRPCで依頼する
+                targetController.RPC_ReceiveHit(
+                    transform.position,
+                    knockbackPower,
+                    knockbackUpPower,
+                    damage
+                );
+                // targetController.StartKnockback(transform.position, knockbackPower, knockbackUpPower);
+                // targetStatus.Damage(damage);
             }
         }
     }

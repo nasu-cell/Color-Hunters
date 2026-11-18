@@ -35,8 +35,11 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
     [SerializeField] private Transform minePoint; //地雷設置位置
     [SerializeField] private GameObject shockwaveItem; //衝撃波アイテム
 
+    //【変更】状態を [Networked] にして相手の画面にも届くようにする
+    // (相手がリスポーン中かどうかなどを、攻撃する側の画面でも判定できるようになる)
+    // ※[Header] はプロパティには付けられないので、次の行の変数に移動
+    [Networked] private PlayerState currentState { get; set; } //プレイヤーの現在の状態
     [Header("内部情報")]
-    private PlayerState currentState; //プレイヤーの現在の状態
     private float moveSpeed;　//移動速度
     private Vector3 moveDirection;　//移動方向
     private float verticalVelocity; //上下速度の速度
@@ -232,7 +235,6 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
                 {
                     //【変更】相手のキャラを直接動かすのではなく、
                     // 相手のキャラを管理しているPCに「ノックバックとダメージ」をRPCで依頼する
-                    Debug.Log($"[Attack] {name} → {targetController.name} に命中、RPC送信"); // 追加
                     targetController.RPC_ReceiveHit(
                         transform.position,
                         playerStatus.KnockbackPower * multiplier,
@@ -290,8 +292,22 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         isCharging = false;
 
         float chargeRate = chargeTime / maxChargeTime;
-        EnergyBullet energyBullet = Instantiate(energyBulletPrefab, shotPoint.position, Quaternion.LookRotation(transform.forward)).GetComponent<EnergyBullet>();
-        energyBullet.Initialize(chargeRate, playerStatus.PlayerId, transform.forward);
+        //【変更】Instantiate → Runner.Spawn(相手の画面にも弾が出る)
+        // onBeforeSpawned: 生成の直前に呼ばれる。ここで [Networked] の初期値を書き込むと、
+        //                  相手の画面にも「生成と同時に」その値が届く
+        Vector3 shotDirection = transform.forward;
+        int ownerId = playerStatus.PlayerId;
+        Runner.Spawn(
+            energyBulletPrefab,
+            shotPoint.position,
+            Quaternion.LookRotation(shotDirection),
+            onBeforeSpawned: (runner, obj) =>
+            {
+                obj.GetComponent<EnergyBullet>().Initialize(chargeRate, ownerId, shotDirection);
+            }
+        );
+        //EnergyBullet energyBullet = Instantiate(energyBulletPrefab, shotPoint.position, Quaternion.LookRotation(transform.forward)).GetComponent<EnergyBullet>();
+        //energyBullet.Initialize(chargeRate, playerStatus.PlayerId, transform.forward);
 
         chargeTime = 0f;
         float time = Mathf.Lerp(0, shotRecoveryTime, chargeRate);
@@ -306,8 +322,19 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
             return;
         }
 
-        PaintMine mine = Instantiate(minePrefab, minePoint.position, minePrefab.transform.rotation).GetComponent<PaintMine>();
-        mine.Initialize(playerStatus.PlayerId, playerStatus.PlayerColor, mineController);
+        //【変更】Instantiate → Runner.Spawn(相手の画面にも地雷が出る)
+        NetworkObject mineObject = Runner.Spawn(
+            minePrefab,
+            minePoint.position,
+            minePrefab.transform.rotation,
+            onBeforeSpawned: (runner, obj) =>
+            {
+                obj.GetComponent<PaintMine>().Initialize(playerStatus.PlayerId, playerStatus.PlayerColor, mineController);
+            }
+        );
+        PaintMine mine = mineObject.GetComponent<PaintMine>();
+        //PaintMine mine = Instantiate(minePrefab, minePoint.position, minePrefab.transform.rotation).GetComponent<PaintMine>();
+        //mine.Initialize(playerStatus.PlayerId, playerStatus.PlayerColor, mineController);
 
         mineController.AddMine(mine);
     }

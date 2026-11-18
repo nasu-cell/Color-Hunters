@@ -1,6 +1,8 @@
 using UnityEngine;
+using Fusion;   //【追加】
+using System;   //【追加】Action を使うため
 
-public class PlayerStatus : MonoBehaviour
+public class PlayerStatus : NetworkBehaviour //【変更】MonoBehaviour → NetworkBehaviour
 {
     [Header("基本情報")]
     [SerializeField] private int playerId;
@@ -17,15 +19,26 @@ public class PlayerStatus : MonoBehaviour
 
     [Header("HP・スタミナ")]
     [SerializeField] private float maxHP;
-    [SerializeField] private float currentHP;
+    //【削除】currentHP は下の [Networked] プロパティ CurrentHP に置き換え
+    //[SerializeField] private float currentHP;
     [SerializeField] private float maxStamina;
     [SerializeField] private float staminaConsumption;
     [SerializeField] private float staminaRecovery;
-    [SerializeField] private float stamina;
+    [SerializeField] private float stamina; // スタミナは自分の画面でしか使わないので同期しない
 
     [Header("アイテム能力向上")]
     [SerializeField] private bool isPaintRangeExpanded;
     [SerializeField] private bool isDashUnlimited;
+
+    //【追加】ネットワークで同期するHP
+    // ・[Networked] を付けたプロパティは、StateAuthority(このキャラを操作しているPC)が書き込んだ値が全員に配られる
+    // ・あとから参加した人にも、その時点の値が届く
+    // ・OnChangedRender: 値が変わったとき、全員の画面で指定した関数が呼ばれる
+    [Networked, OnChangedRender(nameof(OnCurrentHPChanged))]
+    public float CurrentHP { get; set; }
+
+    //【追加】HPが変わったことを外部(将来のHPバーなど)に知らせるイベント(現在HP, 最大HP)
+    public event Action<float, float> HPChanged;
 
     public int PlayerId => playerId;
     public Color PlayerColor => playerColor;
@@ -36,7 +49,8 @@ public class PlayerStatus : MonoBehaviour
     public float KnockbackPower => knockbackPower;
     public float KnockbackUpPower => knockbackUpPower;
     public float KnockbackMultiplier => knockbackMultiplier;
-    public float CurrentHP => currentHP;
+    //【削除】CurrentHP は上の [Networked] プロパティになった
+    //public float CurrentHP => currentHP;
     public float MaxHP => maxHP;
     public float Stamina => stamina;
     public float MaxStamina => maxStamina;
@@ -46,23 +60,43 @@ public class PlayerStatus : MonoBehaviour
     private void Awake()
     {
         stamina = maxStamina;
-        currentHP = maxHP;
+        //【削除】[Networked] の値は Awake の時点ではまだ使えないので、Spawned で初期化する
+        //currentHP = maxHP;
     }
+
+    //【追加】ネットワークに生成されたときに呼ばれる
+    public override void Spawned()
+    {
+        // HPを書き込めるのは StateAuthority だけ
+        if (HasStateAuthority)
+        {
+            CurrentHP = maxHP;
+        }
+    }
+
     //HP変化処理
+    // ※これらは StateAuthority(このキャラを操作しているPC)で呼ぶこと
+    //   (他人のキャラへのダメージは RPC_ReceiveHit 経由でその持ち主のPCで呼ばれる)
     public void Damage(float damage)
     {
-        currentHP -= damage;
-        currentHP = Mathf.Max(currentHP, 0f);
+        CurrentHP = Mathf.Max(CurrentHP - damage, 0f); //【変更】currentHP → CurrentHP
     }
     public void Recover(float heart)
     {
-        currentHP += heart;
-        currentHP = Mathf.Min(currentHP, maxHP);
+        CurrentHP = Mathf.Min(CurrentHP + heart, maxHP); //【変更】
     }
     public void ResetHP()
     {
-        currentHP = maxHP;
+        CurrentHP = maxHP; //【変更】
     }
+
+    //【追加】CurrentHP が変わったときに全員の画面で呼ばれる
+    private void OnCurrentHPChanged()
+    {
+        Debug.Log($"[HP] {name} HP = {CurrentHP} / {maxHP}");
+        HPChanged?.Invoke(CurrentHP, maxHP);
+    }
+
     //スタミナ消費処理
     public void ConsumeStamina(float deltaTime)
     {
