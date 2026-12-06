@@ -90,7 +90,6 @@ public class PaintMine : NetworkBehaviour //【変更】MonoBehaviour → Networ
 
         Debug.Log($"[Mine] 地雷が爆発 owner={OwnerId}");
 
-        // タイルの塗りは、今は持ち主の画面でしか反映されない(タイルの同期で対応予定)
         PaintTiles(center, halfExtents);
 
         ownerMineController.RemoveMine(this);
@@ -99,15 +98,17 @@ public class PaintMine : NetworkBehaviour //【変更】MonoBehaviour → Networ
 
     public void PaintTiles(Vector3 center, Vector3 halfExtents)
     {
-        Collider[] hits = Physics.OverlapBox(transform.position + center, halfExtents);
-
-        foreach (Collider hit in hits)
+        //【変更】直接塗るのではなく TileManager に依頼する(全員の画面に反映される)
+        if (TileManager.Instance != null)
         {
-            Tile tile = hit.GetComponent<Tile>();
-
-            if (tile == null) continue;
-
-            tile.Paint(OwnerId, ownerColor); //【変更】ownerId → OwnerId
+            TileManager.Instance.RequestPaint(transform.position + center, halfExtents, OwnerId);
         }
+        //Collider[] hits = Physics.OverlapBox(transform.position + center, halfExtents);
+        //foreach (Collider hit in hits)
+        //{
+        //    Tile tile = hit.GetComponent<Tile>();
+        //    if (tile == null) continue;
+        //    tile.Paint(OwnerId, ownerColor);
+        //}
     }
 }

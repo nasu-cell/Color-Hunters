@@ -39,6 +39,8 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
     // (相手がリスポーン中かどうかなどを、攻撃する側の画面でも判定できるようになる)
     // ※[Header] はプロパティには付けられないので、次の行の変数に移動
     [Networked] private PlayerState currentState { get; set; } //プレイヤーの現在の状態
+    //【追加】リスポーンしてから動けるようになるまでのタイマー
+    [Networked] private TickTimer RespawnTimer { get; set; }
     [Header("内部情報")]
     private float moveSpeed;　//移動速度
     private Vector3 moveDirection;　//移動方向
@@ -51,6 +53,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
     private PlayerStatus playerStatus; //プレイヤーステータス
     private PlayerMineController mineController; //地雷の設置状況
     private PlayerInventory playerInventory;
+    private NetworkTransform networkTransform; //【追加】ワープ(Teleport)に使う
     private HashSet<PlayerController> hitPlayersController = new HashSet<PlayerController>();
     private HashSet<PlayerStatus> hitPlayersStatus = new HashSet<PlayerStatus>();
     private CancellationTokenSource attackCancellation;
@@ -65,6 +68,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         playerStatus = GetComponent<PlayerStatus>();
         mineController = GetComponent<PlayerMineController>();
         playerInventory = GetComponent<PlayerInventory>();
+        networkTransform = GetComponent<NetworkTransform>(); //【追加】
     }
     //【変更】Update → FixedUpdateNetwork（Fusionのtickごとに呼ばれる）
     // この直後にNetworkTransformが位置を記録するので、移動後の位置が確実に相手へ送られる
@@ -72,6 +76,9 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
     {
         //【追加】自分のキャラだけ動かす
         if (!HasStateAuthority) return;
+
+        //【追加】リスポーンの判定と待ち時間の処理(リスポーン中はここで終わる)
+        if (UpdateRespawn()) return;
 
         if (currentState != PlayerState.Respawning)
         {
@@ -391,8 +398,68 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         playerStatus.Damage(damage);
     }
 
+    //【追加】リスポーンの判定と待ち時間の処理(自分のキャラの FixedUpdateNetwork から呼ばれる)
+    // リスポーン中なら true を返す
+    private bool UpdateRespawn()
+    {
+        if (currentState == PlayerState.Respawning)
+        {
+            // 待ち時間が終わったら動けるようにする
+            if (RespawnTimer.Expired(Runner))
+            {
+                RespawnTimer = TickTimer.None;
+                currentState = PlayerState.Normal;
+                return false;
+            }
+            return true;
+        }
+
+        RespawnManager respawnManager = RespawnManager.Instance;
+        if (respawnManager == null) return false;
+
+        // HPが0になった、または落下した
+        if (playerStatus.CurrentHP <= 0f || transform.position.y < respawnManager.FallY)
+        {
+            StartRespawn();
+            return true;
+        }
+        return false;
+    }
+
+    //【変更】中身を実装:リスポーン地点にワープして、一定時間動けなくする
+    // ※自分のキャラ(StateAuthority)でだけ実行する
     public void StartRespawn()
     {
+        if (!HasStateAuthority) return;
 
+        RespawnManager respawnManager = RespawnManager.Instance;
+        if (respawnManager == null) return;
+
+        // 状態をリスポーン中にする([Networked] なので相手の画面にも伝わり、攻撃が当たらなくなる)
+        currentState = PlayerState.Respawning;
+
+        // 動きに関する値をリセット
+        isCharging = false;
+        chargeTime = 0f;
+        moveDirection = Vector3.zero;
+        verticalVelocity = 0f;
+        knockbackVelocity = Vector3.zero;
+        animationController.UpdateMoveSpeed(0f);
+
+        // リスポーン地点にワープ
+        // ・CharacterController を有効のまま動かすと元の位置に戻されるので、一度無効にする
+        // ・NetworkTransform.Teleport を使うと、相手の画面でも滑らずに一瞬で移動する
+        Vector3 respawnPosition = respawnManager.GetRespawnPosition(playerStatus.PlayerId);
+        characterController.enabled = false;
+        networkTransform.Teleport(respawnPosition);
+        characterController.enabled = true;
+
+        // HPを全回復
+        playerStatus.ResetHP();
+
+        // 一定時間後に動けるようにする
+        RespawnTimer = TickTimer.CreateFromSeconds(Runner, respawnManager.RespawnDelay);
+
+        Debug.Log($"[Respawn] {name} リスポーン開始 {respawnManager.RespawnDelay}秒後に復帰");
     }
 }
