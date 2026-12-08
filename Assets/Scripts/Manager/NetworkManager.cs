@@ -20,6 +20,15 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
         Failed,       // 接続に失敗した
     }
 
+    //【追加】部屋を抜けた理由(マッチングシーンでメッセージを出すのに使う)
+    public enum LeaveReason
+    {
+        None,           // まだ抜けていない
+        SelfLeft,       // 自分で抜けた
+        OpponentLeft,   // 相手が抜けた
+        ConnectionLost, // 通信が切れた
+    }
+
     //【追加】どこからでも参照できるようにする(1つだけ存在する)
     public static NetworkManager Instance { get; private set; }
 
@@ -27,6 +36,7 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
     [SerializeField] private string defaultSessionName = "ColorHunters_Dev"; // ルーム番号を入れるまでの仮の部屋名
     [SerializeField] private int maxPlayers = 2;                            // 1部屋の最大人数
     [SerializeField] private string titleSceneName = "TitleScene";
+    [SerializeField] private string matchingSceneName = "MatchingScene"; //【追加】解散したあとに戻るシーン
 
     [Header("マッチング用")]
     //【追加】接続したら生成する、自分の「席」(Ready と赤/青を持つ)
@@ -42,6 +52,10 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
     public NetworkRunner Runner { get; private set; }
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
     public string LastError { get; private set; }
+    //【追加】最後に部屋を抜けた理由
+    public LeaveReason LastLeaveReason { get; private set; } = LeaveReason.None;
+
+    private bool isLeaving; //【追加】抜ける処理の途中か(二重に処理しないため)
 
     // 今の部屋にいる人数
     public int PlayerCount => (Runner != null && Runner.IsRunning) ? Runner.ActivePlayers.Count() : 0;
@@ -84,6 +98,7 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
 
         State = ConnectionState.Connecting;
         LastError = "";
+        LastLeaveReason = LeaveReason.None; //【追加】新しく接続するので、前回の理由は消す
 
         //【追加】NetworkRunner は接続のたびに新しく作る
         // (Shutdown すると GameObject ごと消えるので、使い回せない)
@@ -147,16 +162,43 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
         Runner.LoadScene(SceneRef.FromIndex(buildIndex));
     }
 
-    //【追加】部屋を出てタイトルに戻る
-    public async void LeaveToTitle()
+    //【変更】部屋を抜けて(解散して)、マッチングシーンに戻る
+    // 自分で抜けるとき・相手が抜けたとき・通信が切れたとき、すべてここを通る
+    public async void LeaveMatch(LeaveReason reason)
     {
+        if (isLeaving) return; // すでに抜ける処理の途中
+        isLeaving = true;
+        LastLeaveReason = reason;
+        Debug.Log($"[Network] 部屋を抜けます 理由={reason}");
+
         if (Runner != null)
         {
-            await Runner.Shutdown();
+            await Runner.Shutdown(); // 切断(Runner の GameObject とネットワーク上のオブジェクトも片付く)
         }
         Runner = null;
         State = ConnectionState.Disconnected;
+        PlayerSession.ClearAll(); // 念のため一覧を空にする
+
+        isLeaving = false;
+        SceneManager.LoadScene(matchingSceneName); // オフラインでマッチングシーンへ
+    }
+
+    //【追加】マッチングシーンからタイトルに戻る(接続していないとき用)
+    public void ReturnToTitle()
+    {
+        if (State == ConnectionState.Connected || State == ConnectionState.Connecting) return;
         SceneManager.LoadScene(titleSceneName);
+    }
+
+    //【追加】理由をメッセージにする
+    public string GetLeaveMessage()
+    {
+        switch (LastLeaveReason)
+        {
+            case LeaveReason.OpponentLeft: return "相手が退出したため、部屋を解散しました";
+            case LeaveReason.ConnectionLost: return "通信が切断されました";
+            default: return "";
+        }
     }
 
     // ===== INetworkRunnerCallbacks:Fusion からの通知 =====
@@ -181,15 +223,29 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
     public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
     {
         Debug.Log($"[Network] PlayerLeft: {player} 人数={PlayerCount}");
+
+        //【追加】相手が抜けたら、部屋を解散する
+        if (player != runner.LocalPlayer && State == ConnectionState.Connected)
+        {
+            LeaveMatch(LeaveReason.OpponentLeft);
+        }
     }
 
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
     {
         Debug.Log($"[Network] Shutdown: {shutdownReason}");
-        Runner = null;
-        if (State != ConnectionState.Failed)
+
+        //【追加】接続中に失敗した場合は、StartShared の方で「失敗」として扱う
+        if (State == ConnectionState.Connecting || State == ConnectionState.Failed)
         {
-            State = ConnectionState.Disconnected;
+            return;
+        }
+
+        //【追加】自分で抜けたのではないのに切断された → 通信が切れた
+        if (!isLeaving && State == ConnectionState.Connected)
+        {
+            Runner = null; // この Runner はすでに切断されている
+            LeaveMatch(LeaveReason.ConnectionLost);
         }
     }
 

@@ -140,7 +140,13 @@ public class GameManager : NetworkBehaviour
                 break;
             default:
                 string winner = WinnerId == 0 ? "赤の勝ち!" : WinnerId == 1 ? "青の勝ち!" : "引き分け";
-                text = $"試合終了  赤 {FinalScore0} : 青 {FinalScore1}  {winner}";
+                //【追加】何人が「戻る」を押したか
+                int returnCount = 0;
+                foreach (PlayerSession session in PlayerSession.All)
+                {
+                    if (session.WantsReturn) returnCount++;
+                }
+                text = $"試合終了  赤 {FinalScore0} : 青 {FinalScore1}  {winner}\n決定ボタン: 待機画面へ ({returnCount}/{PlayerSession.All.Count})";
                 break;
         }
 

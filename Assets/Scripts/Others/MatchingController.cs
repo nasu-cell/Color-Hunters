@@ -1,21 +1,24 @@
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // マッチング待機画面
-// ・シーンに入ったら接続し、状況を表示する
-// ・決定ボタン(Submit)で Ready を切り替える
-// ・戻るボタン(Cancel)で部屋を出てタイトルに戻る
+//【変更】入っただけでは接続しない。決定ボタンでマッチングを開始する
+//        (ルーム番号を実装したら、「ルーム番号の入力画面へ進む」に置き換える)
+// ・未接続:決定 = マッチング開始 / 戻る = タイトルへ
+// ・接続中(部屋の中):決定 = Ready の切り替え / 戻る = 部屋を抜ける(解散)
 // ・マスタークライアントは「2人そろって2人とも Ready」ならゲームシーンへ切り替える
 public class MatchingController : MonoBehaviour
 {
     [SerializeField] private TMP_Text statusText;          // 状況を表示するテキスト
-    [SerializeField] private int requiredPlayers = 2;      //【追加】何人そろったら始められるか
-    [SerializeField] private int gameSceneBuildIndex = 2;  //【追加】ゲームシーンの Build Profiles 上の番号
+    [SerializeField] private int requiredPlayers = 2;      // 何人そろったら始められるか
+    [SerializeField] private int gameSceneBuildIndex = 2;  // ゲームシーンの Build Profiles 上の番号
+    [SerializeField] private string titleSceneName = "TitleScene"; //【追加】
 
     private PlayerInputActions inputActions;
-    private bool isLoadingGame;           //【追加】二重にシーンを切り替えないためのフラグ
-    private bool hasResetReady;           //【追加】この画面に来てから Ready をリセットしたか
+    private bool isLoadingGame;  // 二重にシーンを切り替えないためのフラグ
+    private bool hasResetFlags;  // この画面に来てから Ready をリセットしたか
 
     private void Awake()
     {
@@ -38,56 +41,25 @@ public class MatchingController : MonoBehaviour
         inputActions.Dispose();
     }
 
-    private void Start()
-    {
-        NetworkManager networkManager = NetworkManager.Instance;
-        if (networkManager == null)
-        {
-            Debug.LogError("NetworkManager がありません。MatchingScene に NetworkManager を置いてください");
-            return;
-        }
-
-        // まだ接続していなければ接続する
-        // (試合のあとでこのシーンに戻ってきたときは、すでに接続しているので何もしない)
-        if (networkManager.State != NetworkManager.ConnectionState.Connected &&
-            networkManager.State != NetworkManager.ConnectionState.Connecting)
-        {
-            networkManager.StartShared();
-        }
-    }
+    //【変更】Start での自動接続はやめた(決定ボタンで接続する)
 
     private void Update()
     {
         NetworkManager networkManager = NetworkManager.Instance;
         if (networkManager == null) return;
 
-        PlayerSession local = PlayerSession.Local;
-
-        //【追加】この画面に来たら、自分の Ready を Not Ready に戻す(試合のあとに戻ってきたとき用)
-        if (!hasResetReady && local != null)
+        switch (networkManager.State)
         {
-            local.SetReady(false);
-            hasResetReady = true;
-        }
+            case NetworkManager.ConnectionState.Disconnected:
+            case NetworkManager.ConnectionState.Failed:
+                UpdateNotConnected(networkManager);
+                break;
 
-        //【追加】決定ボタンで Ready を切り替える
-        if (local != null && !isLoadingGame && inputActions.UI.Submit.WasPressedThisFrame())
-        {
-            local.SetReady(!local.IsReady);
-        }
+            case NetworkManager.ConnectionState.Connected:
+                UpdateInRoom(networkManager);
+                break;
 
-        // 戻るボタンで部屋を出てタイトルへ
-        if (!isLoadingGame && inputActions.UI.Cancel.WasPressedThisFrame())
-        {
-            networkManager.LeaveToTitle();
-            return;
-        }
-
-        //【追加】マスタークライアントだけが、開始できるかを確認してゲームシーンへ切り替える
-        if (!isLoadingGame && networkManager.IsMasterClient && PlayerSession.AreAllReady(requiredPlayers))
-        {
-            isLoadingGame = true;
-            networkManager.LoadNetworkScene(gameSceneBuildIndex);
+                // Connecting(接続中)は待つだけ
         }
 
         if (statusText != null)
@@ -96,19 +68,80 @@ public class MatchingController : MonoBehaviour
         }
     }
 
+    //【追加】未接続のとき:決定でマッチング開始、戻るでタイトルへ
+    private void UpdateNotConnected(NetworkManager networkManager)
+    {
+        if (inputActions.UI.Submit.WasPressedThisFrame())
+        {
+            hasResetFlags = false;
+            isLoadingGame = false;
+            networkManager.StartShared();
+        }
+        else if (inputActions.UI.Cancel.WasPressedThisFrame())
+        {
+            SceneManager.LoadScene(titleSceneName);
+        }
+    }
+
+    // 部屋にいるとき:決定で Ready の切り替え、戻るで部屋を抜ける
+    private void UpdateInRoom(NetworkManager networkManager)
+    {
+        PlayerSession local = PlayerSession.Local;
+
+        // この画面に来たら、自分の Ready と WantsReturn を戻す(試合のあとに戻ってきたとき用)
+        if (!hasResetFlags && local != null)
+        {
+            local.ResetFlags();
+            hasResetFlags = true;
+        }
+
+        // 決定ボタンで Ready を切り替える
+        if (local != null && !isLoadingGame && inputActions.UI.Submit.WasPressedThisFrame())
+        {
+            local.SetReady(!local.IsReady);
+        }
+
+        //【変更】戻るボタンで部屋を抜ける(相手の画面でも部屋が解散される)
+        if (!isLoadingGame && inputActions.UI.Cancel.WasPressedThisFrame())
+        {
+            networkManager.LeaveMatch(NetworkManager.LeaveReason.SelfLeft);
+            return;
+        }
+
+        // マスタークライアントだけが、開始できるかを確認してゲームシーンへ切り替える
+        if (!isLoadingGame && networkManager.IsMasterClient && PlayerSession.AreAllReady(requiredPlayers))
+        {
+            isLoadingGame = true;
+            networkManager.LoadNetworkScene(gameSceneBuildIndex);
+        }
+    }
+
     private string BuildStatusText(NetworkManager networkManager)
     {
+        var sb = new StringBuilder();
+
         switch (networkManager.State)
         {
+            case NetworkManager.ConnectionState.Disconnected:
+                //【追加】解散したときの理由を表示する
+                string message = networkManager.GetLeaveMessage();
+                if (!string.IsNullOrEmpty(message))
+                {
+                    sb.AppendLine(message);
+                    sb.AppendLine();
+                }
+                sb.AppendLine("決定: マッチング開始   戻る: タイトルへ");
+                break;
+
             case NetworkManager.ConnectionState.Connecting:
-                return "接続中...";
+                sb.AppendLine("接続中...");
+                break;
 
             case NetworkManager.ConnectionState.Connected:
-                var sb = new StringBuilder();
                 sb.AppendLine($"部屋: {networkManager.SessionName}  ({networkManager.PlayerCount}/{requiredPlayers})");
                 sb.AppendLine();
 
-                //【追加】全員の Ready の状態を表示する
+                // 全員の Ready の状態を表示する
                 foreach (PlayerSession session in PlayerSession.All)
                 {
                     string you = session == PlayerSession.Local ? "(あなた)" : "";
@@ -121,14 +154,16 @@ public class MatchingController : MonoBehaviour
                 }
 
                 sb.AppendLine();
-                sb.AppendLine(isLoadingGame ? "ゲームを開始します..." : "決定: Ready 切り替え   戻る: タイトルへ");
-                return sb.ToString();
+                sb.AppendLine(isLoadingGame ? "ゲームを開始します..." : "決定: Ready 切り替え   戻る: 部屋を抜ける");
+                break;
 
             case NetworkManager.ConnectionState.Failed:
-                return $"接続に失敗しました ({networkManager.LastError})\n\n戻る: タイトルへ";
-
-            default:
-                return "未接続\n\n戻る: タイトルへ";
+                sb.AppendLine($"接続に失敗しました ({networkManager.LastError})");
+                sb.AppendLine();
+                sb.AppendLine("決定: もう一度マッチング   戻る: タイトルへ");
+                break;
         }
+
+        return sb.ToString();
     }
 }

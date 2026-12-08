@@ -22,6 +22,10 @@ public class PlayerSpawner : MonoBehaviour
 
         hasSpawned = true;
 
+        //【追加】試合の開始時に Ready と WantsReturn を戻しておく
+        // (前の Ready が残ったまま待機画面に戻ると、すぐ次の試合が始まってしまうため)
+        session.ResetFlags();
+
         int slot = session.Slot;
         Vector3 pos = RespawnManager.Instance != null
             ? RespawnManager.Instance.GetRespawnPosition(slot)
