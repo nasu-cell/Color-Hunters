@@ -21,15 +21,10 @@ public class ShockwaveItem : MonoBehaviour
     }
     public void PaintTiles(Vector3 center, Vector3 halfExtents)
     {
-        Collider[] hits = Physics.OverlapBox(center, halfExtents);
-
-        foreach (Collider hit in hits)
+        //【変更】TileManager に依頼する
+        if (TileManager.Instance != null)
         {
-            Tile tile = hit.GetComponent<Tile>();
-
-            if (tile == null) continue;
-
-            tile.Paint(ownerId, ownerColor);
+            TileManager.Instance.RequestPaint(center, halfExtents, ownerId);
         }
     }
     public void CheckAttackHit(Vector3 center, Vector3 halfExtents)
@@ -51,10 +46,17 @@ public class ShockwaveItem : MonoBehaviour
                 continue;
             }
 
-            if(targetController.CurrentState != PlayerState.Respawning)
+            if (targetController.CurrentState != PlayerState.Respawning)
             {
-                targetController.StartKnockback(transform.position, knockbackPower, knockbackUpPower);
-                targetStatus.Damage(damage);
+                //【変更】相手を直接動かすのではなく、相手のPCにRPCで依頼する
+                targetController.RPC_ReceiveHit(
+                    transform.position,
+                    knockbackPower,
+                    knockbackUpPower,
+                    damage
+                );
+                // targetController.StartKnockback(transform.position, knockbackPower, knockbackUpPower);
+                // targetStatus.Damage(damage);
             }
         }
     }

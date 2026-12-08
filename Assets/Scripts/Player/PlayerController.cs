@@ -3,7 +3,8 @@ using Cysharp.Threading.Tasks;
 using System;
 using System.Threading;
 using System.Collections.Generic;
-public class PlayerController : MonoBehaviour
+using Fusion; //【変更】Fusionを使う
+public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour → NetworkBehaviour
 {
     //プレイヤーの状態
     public enum PlayerState
@@ -34,8 +35,13 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Transform minePoint; //地雷設置位置
     [SerializeField] private GameObject shockwaveItem; //衝撃波アイテム
 
+    //【変更】状態を [Networked] にして相手の画面にも届くようにする
+    // (相手がリスポーン中かどうかなどを、攻撃する側の画面でも判定できるようになる)
+    // ※[Header] はプロパティには付けられないので、次の行の変数に移動
+    [Networked] private PlayerState currentState { get; set; } //プレイヤーの現在の状態
+    //【追加】リスポーンしてから動けるようになるまでのタイマー
+    [Networked] private TickTimer RespawnTimer { get; set; }
     [Header("内部情報")]
-    private PlayerState currentState; //プレイヤーの現在の状態
     private float moveSpeed;　//移動速度
     private Vector3 moveDirection;　//移動方向
     private float verticalVelocity; //上下速度の速度
@@ -47,6 +53,7 @@ public class PlayerController : MonoBehaviour
     private PlayerStatus playerStatus; //プレイヤーステータス
     private PlayerMineController mineController; //地雷の設置状況
     private PlayerInventory playerInventory;
+    private NetworkTransform networkTransform; //【追加】ワープ(Teleport)に使う
     private HashSet<PlayerController> hitPlayersController = new HashSet<PlayerController>();
     private HashSet<PlayerStatus> hitPlayersStatus = new HashSet<PlayerStatus>();
     private CancellationTokenSource attackCancellation;
@@ -61,22 +68,31 @@ public class PlayerController : MonoBehaviour
         playerStatus = GetComponent<PlayerStatus>();
         mineController = GetComponent<PlayerMineController>();
         playerInventory = GetComponent<PlayerInventory>();
+        networkTransform = GetComponent<NetworkTransform>(); //【追加】
     }
-    void Update()
+    //【変更】Update → FixedUpdateNetwork（Fusionのtickごとに呼ばれる）
+    // この直後にNetworkTransformが位置を記録するので、移動後の位置が確実に相手へ送られる
+    public override void FixedUpdateNetwork()
     {
-        if(currentState != PlayerState.Respawning)
+        //【追加】自分のキャラだけ動かす
+        if (!HasStateAuthority) return;
+
+        //【追加】リスポーンの判定と待ち時間の処理(リスポーン中はここで終わる)
+        if (UpdateRespawn()) return;
+
+        if (currentState != PlayerState.Respawning)
         {
             // スタミナ管理
             if (isDashPressed)
             {
                 if (!playerStatus.IsDashUnlimited)
                 {
-                    playerStatus.ConsumeStamina(Time.deltaTime);
+                    playerStatus.ConsumeStamina(Runner.DeltaTime);
                 }
             }
             else
             {
-                playerStatus.RecoverStamina(Time.deltaTime);
+                playerStatus.RecoverStamina(Runner.DeltaTime);
             }
 
             if (playerStatus.Stamina > 0f)
@@ -96,7 +112,7 @@ public class PlayerController : MonoBehaviour
             // 重力処理
             if (currentState == PlayerState.Knockback)
             {
-                verticalVelocity += gravity * Time.deltaTime;
+                verticalVelocity += gravity * Runner.DeltaTime;
             }
             else if (characterController.isGrounded)
             {
@@ -107,7 +123,7 @@ public class PlayerController : MonoBehaviour
             }
             else
             {
-                verticalVelocity += gravity * Time.deltaTime;
+                verticalVelocity += gravity * Runner.DeltaTime;
             }
 
             moveSpeed = isDashing ? playerStatus.DashSpeed : playerStatus.WalkSpeed;
@@ -127,7 +143,7 @@ public class PlayerController : MonoBehaviour
                     transform.rotation = Quaternion.Slerp(
                         transform.rotation,
                         targetRotation,
-                        rotationSpeed * Time.deltaTime
+                        rotationSpeed * Runner.DeltaTime
                     );
                 }
             }
@@ -140,7 +156,7 @@ public class PlayerController : MonoBehaviour
             velocity.y = verticalVelocity;
 
             // 移動
-            characterController.Move(velocity * Time.deltaTime);
+            characterController.Move(velocity * Runner.DeltaTime);
 
             // ノックバック終了判定
             if (currentState == PlayerState.Knockback &&
@@ -155,7 +171,7 @@ public class PlayerController : MonoBehaviour
             //チャージ処理
             if (isCharging)
             {
-                chargeTime = Mathf.Min(chargeTime + Time.deltaTime, maxChargeTime);
+                chargeTime = Mathf.Min(chargeTime + Runner.DeltaTime, maxChargeTime);
             }
         }
     }
@@ -176,7 +192,7 @@ public class PlayerController : MonoBehaviour
     //近接攻撃
     public void Attack()
     {
-        if(currentState != PlayerState.Normal)
+        if (currentState != PlayerState.Normal)
         {
             return;
         }
@@ -220,16 +236,24 @@ public class PlayerController : MonoBehaviour
                 continue;
             }
 
-            if(targetController.CurrentState != PlayerState.Respawning)
+            if (targetController.CurrentState != PlayerState.Respawning)
             {
                 if (hitPlayersController.Add(targetController))
                 {
-                    targetController.StartKnockback(transform.position, playerStatus.KnockbackPower * multiplier, playerStatus.KnockbackUpPower * multiplier);
+                    //【変更】相手のキャラを直接動かすのではなく、
+                    // 相手のキャラを管理しているPCに「ノックバックとダメージ」をRPCで依頼する
+                    targetController.RPC_ReceiveHit(
+                        transform.position,
+                        playerStatus.KnockbackPower * multiplier,
+                        playerStatus.KnockbackUpPower * multiplier,
+                        playerStatus.AttackPower
+                    );
                 }
-                if (hitPlayersStatus.Add(targetStatus))
-                {
-                    targetStatus.Damage(playerStatus.AttackPower);
-                }
+                //【削除】ダメージは RPC_ReceiveHit の中で行うので不要
+                //if (hitPlayersStatus.Add(targetStatus))
+                //{
+                //    targetStatus.Damage(playerStatus.AttackPower);
+                //}
             }
         }
     }
@@ -260,7 +284,7 @@ public class PlayerController : MonoBehaviour
     //射撃処理
     public void StartCharging()
     {
-        if(currentState == PlayerState.Normal)
+        if (currentState == PlayerState.Normal)
         {
             chargeTime = 0f;
             isCharging = true;
@@ -275,8 +299,22 @@ public class PlayerController : MonoBehaviour
         isCharging = false;
 
         float chargeRate = chargeTime / maxChargeTime;
-        EnergyBullet energyBullet = Instantiate(energyBulletPrefab, shotPoint.position, Quaternion.LookRotation(transform.forward)).GetComponent<EnergyBullet>();
-        energyBullet.Initialize(chargeRate, playerStatus.PlayerId, transform.forward);
+        //【変更】Instantiate → Runner.Spawn(相手の画面にも弾が出る)
+        // onBeforeSpawned: 生成の直前に呼ばれる。ここで [Networked] の初期値を書き込むと、
+        //                  相手の画面にも「生成と同時に」その値が届く
+        Vector3 shotDirection = transform.forward;
+        int ownerId = playerStatus.PlayerId;
+        Runner.Spawn(
+            energyBulletPrefab,
+            shotPoint.position,
+            Quaternion.LookRotation(shotDirection),
+            onBeforeSpawned: (runner, obj) =>
+            {
+                obj.GetComponent<EnergyBullet>().Initialize(chargeRate, ownerId, shotDirection);
+            }
+        );
+        //EnergyBullet energyBullet = Instantiate(energyBulletPrefab, shotPoint.position, Quaternion.LookRotation(transform.forward)).GetComponent<EnergyBullet>();
+        //energyBullet.Initialize(chargeRate, playerStatus.PlayerId, transform.forward);
 
         chargeTime = 0f;
         float time = Mathf.Lerp(0, shotRecoveryTime, chargeRate);
@@ -291,8 +329,19 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        PaintMine mine = Instantiate(minePrefab, minePoint.position, minePrefab.transform.rotation).GetComponent<PaintMine>();
-        mine.Initialize(playerStatus.PlayerId, playerStatus.PlayerColor, mineController);
+        //【変更】Instantiate → Runner.Spawn(相手の画面にも地雷が出る)
+        NetworkObject mineObject = Runner.Spawn(
+            minePrefab,
+            minePoint.position,
+            minePrefab.transform.rotation,
+            onBeforeSpawned: (runner, obj) =>
+            {
+                obj.GetComponent<PaintMine>().Initialize(playerStatus.PlayerId, playerStatus.PlayerColor, mineController);
+            }
+        );
+        PaintMine mine = mineObject.GetComponent<PaintMine>();
+        //PaintMine mine = Instantiate(minePrefab, minePoint.position, minePrefab.transform.rotation).GetComponent<PaintMine>();
+        //mine.Initialize(playerStatus.PlayerId, playerStatus.PlayerColor, mineController);
 
         mineController.AddMine(mine);
     }
@@ -332,8 +381,85 @@ public class PlayerController : MonoBehaviour
         knockbackVelocity = direction * power;
         verticalVelocity = upPower;
     }
+    //【追加】攻撃を受けたときの処理
+    // [Rpc] を付けると、別のPCから呼び出せる関数になる
+    //  ・RpcSources.All          : 誰が呼んでもよい(攻撃した相手のPCから呼ばれるため)
+    //  ・RpcTargets.StateAuthority : このキャラの StateAuthority(操作しているPC)で実行する
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_ReceiveHit(Vector3 attackerPosition, float power, float upPower, float damage)
+    {
+        Debug.Log($"[RPC] {name} が攻撃を受けた damage={damage}");
+
+        if (currentState == PlayerState.Respawning)
+        {
+            return;
+        }
+        StartKnockback(attackerPosition, power, upPower);
+        playerStatus.Damage(damage);
+    }
+
+    //【追加】リスポーンの判定と待ち時間の処理(自分のキャラの FixedUpdateNetwork から呼ばれる)
+    // リスポーン中なら true を返す
+    private bool UpdateRespawn()
+    {
+        if (currentState == PlayerState.Respawning)
+        {
+            // 待ち時間が終わったら動けるようにする
+            if (RespawnTimer.Expired(Runner))
+            {
+                RespawnTimer = TickTimer.None;
+                currentState = PlayerState.Normal;
+                return false;
+            }
+            return true;
+        }
+
+        RespawnManager respawnManager = RespawnManager.Instance;
+        if (respawnManager == null) return false;
+
+        // HPが0になった、または落下した
+        if (playerStatus.CurrentHP <= 0f || transform.position.y < respawnManager.FallY)
+        {
+            StartRespawn();
+            return true;
+        }
+        return false;
+    }
+
+    //【変更】中身を実装:リスポーン地点にワープして、一定時間動けなくする
+    // ※自分のキャラ(StateAuthority)でだけ実行する
     public void StartRespawn()
     {
+        if (!HasStateAuthority) return;
 
+        RespawnManager respawnManager = RespawnManager.Instance;
+        if (respawnManager == null) return;
+
+        // 状態をリスポーン中にする([Networked] なので相手の画面にも伝わり、攻撃が当たらなくなる)
+        currentState = PlayerState.Respawning;
+
+        // 動きに関する値をリセット
+        isCharging = false;
+        chargeTime = 0f;
+        moveDirection = Vector3.zero;
+        verticalVelocity = 0f;
+        knockbackVelocity = Vector3.zero;
+        animationController.UpdateMoveSpeed(0f);
+
+        // リスポーン地点にワープ
+        // ・CharacterController を有効のまま動かすと元の位置に戻されるので、一度無効にする
+        // ・NetworkTransform.Teleport を使うと、相手の画面でも滑らずに一瞬で移動する
+        Vector3 respawnPosition = respawnManager.GetRespawnPosition(playerStatus.PlayerId);
+        characterController.enabled = false;
+        networkTransform.Teleport(respawnPosition);
+        characterController.enabled = true;
+
+        // HPを全回復
+        playerStatus.ResetHP();
+
+        // 一定時間後に動けるようにする
+        RespawnTimer = TickTimer.CreateFromSeconds(Runner, respawnManager.RespawnDelay);
+
+        Debug.Log($"[Respawn] {name} リスポーン開始 {respawnManager.RespawnDelay}秒後に復帰");
     }
 }
