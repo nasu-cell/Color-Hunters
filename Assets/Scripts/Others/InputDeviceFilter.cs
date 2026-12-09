@@ -32,7 +32,9 @@ public static class InputDeviceFilter
     }
 
     // InputActions が反応するデバイスを制限する
-    public static void Apply(PlayerInputActions inputActions, DeviceMode fallback = DeviceMode.All)
+    //【変更】PlayerInputActions だけでなく、InputActionAsset(UI の入力モジュールが使うもの)にも使えるようにした
+    // (どちらも IInputActionCollection という共通の型を持っている)
+    public static void Apply(IInputActionCollection inputActions, DeviceMode fallback = DeviceMode.All)
     {
         DeviceMode mode = GetMode(fallback);
 

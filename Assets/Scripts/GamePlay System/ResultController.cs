@@ -46,7 +46,8 @@ public class ResultController : MonoBehaviour
         if (local == null) return; // テストシーンを直接再生しているとき
 
         // 決定ボタンで「戻りたい」を送る
-        if (!hasPressed && inputActions.UI.Submit.WasPressedThisFrame())
+        // (メニューが開いているときの決定ボタンは、メニューの操作なので無視する)
+        if (!hasPressed && !MenuController.IsOpen && inputActions.UI.Submit.WasPressedThisFrame())
         {
             hasPressed = true;
             local.SetWantsReturn(true);

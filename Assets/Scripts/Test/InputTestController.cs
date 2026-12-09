@@ -48,7 +48,7 @@ public class InputTestController : MonoBehaviour
         }
 
         // ポーズ
-        if (inputActions.GamePlay.Pause.WasPressedThisFrame())
+        if (inputActions.GamePlay.Menu.WasPressedThisFrame())
         {
             Debug.Log("Pause");
         }
