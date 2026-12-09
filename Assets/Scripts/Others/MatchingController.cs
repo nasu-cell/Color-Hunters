@@ -2,21 +2,35 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 // マッチング待機画面
-//【変更】入っただけでは接続しない。決定ボタンでマッチングを開始する
-//        (ルーム番号を実装したら、「ルーム番号の入力画面へ進む」に置き換える)
-// ・未接続:決定 = マッチング開始 / 戻る = タイトルへ
-// ・接続中(部屋の中):決定 = Ready の切り替え / 戻る = 部屋を抜ける(解散)
+//【変更】ボタン方式にした。状態ごとにパネルを切り替える
+// ・未接続/失敗:[マッチング開始] [タイトルへ]   戻るボタン = タイトルへ
+// ・接続中     :表示のみ
+// ・部屋の中   :[Ready / Ready 解除] [部屋を抜ける]   戻るボタン = 部屋を抜ける
 // ・マスタークライアントは「2人そろって2人とも Ready」ならゲームシーンへ切り替える
 public class MatchingController : MonoBehaviour
 {
-    [SerializeField] private TMP_Text statusText;          // 状況を表示するテキスト
+    [Header("パネル")]
+    [SerializeField] private GameObject notConnectedPanel; // 未接続・接続失敗のとき
+    [SerializeField] private GameObject connectingPanel;   // 接続中
+    [SerializeField] private GameObject roomPanel;         // 部屋の中
+
+    [Header("表示")]
+    [SerializeField] private TMP_Text messageText;          // 未接続パネルのメッセージ
+    [SerializeField] private TMP_Text startButtonLabel;     // [マッチング開始] ボタンの文字
+    [SerializeField] private TMP_Text roomStatusText;       // 部屋パネルの状況表示
+    [SerializeField] private TMP_Text readyButtonLabel;     // [Ready] ボタンの文字
+    [SerializeField] private Button readyButton;
+    [SerializeField] private Button leaveButton;
+
+    [Header("設定")]
     [SerializeField] private int requiredPlayers = 2;      // 何人そろったら始められるか
     [SerializeField] private int gameSceneBuildIndex = 2;  // ゲームシーンの Build Profiles 上の番号
-    [SerializeField] private string titleSceneName = "TitleScene"; //【追加】
+    [SerializeField] private string titleSceneName = "TitleScene";
 
-    private PlayerInputActions inputActions;
+    private PlayerInputActions inputActions; // 戻るボタン(Cancel)を見るためだけに使う
     private bool isLoadingGame;  // 二重にシーンを切り替えないためのフラグ
     private bool hasResetFlags;  // この画面に来てから Ready をリセットしたか
 
@@ -41,49 +55,81 @@ public class MatchingController : MonoBehaviour
         inputActions.Dispose();
     }
 
-    //【変更】Start での自動接続はやめた(決定ボタンで接続する)
-
     private void Update()
     {
         NetworkManager networkManager = NetworkManager.Instance;
         if (networkManager == null) return;
 
-        switch (networkManager.State)
+        NetworkManager.ConnectionState state = networkManager.State;
+
+        // 状態に合わせてパネルを切り替える
+        bool notConnected = state == NetworkManager.ConnectionState.Disconnected ||
+                            state == NetworkManager.ConnectionState.Failed;
+        SetActiveIfChanged(notConnectedPanel, notConnected);
+        SetActiveIfChanged(connectingPanel, state == NetworkManager.ConnectionState.Connecting);
+        SetActiveIfChanged(roomPanel, state == NetworkManager.ConnectionState.Connected);
+
+        if (notConnected)
         {
-            case NetworkManager.ConnectionState.Disconnected:
-            case NetworkManager.ConnectionState.Failed:
-                UpdateNotConnected(networkManager);
-                break;
-
-            case NetworkManager.ConnectionState.Connected:
-                UpdateInRoom(networkManager);
-                break;
-
-                // Connecting(接続中)は待つだけ
+            UpdateNotConnected(networkManager);
         }
-
-        if (statusText != null)
+        else if (state == NetworkManager.ConnectionState.Connected)
         {
-            statusText.text = BuildStatusText(networkManager);
+            UpdateInRoom(networkManager);
         }
     }
 
-    //【追加】未接続のとき:決定でマッチング開始、戻るでタイトルへ
+    // ===== 未接続・接続失敗 =====
+
     private void UpdateNotConnected(NetworkManager networkManager)
     {
-        if (inputActions.UI.Submit.WasPressedThisFrame())
+        if (messageText != null)
         {
-            hasResetFlags = false;
-            isLoadingGame = false;
-            networkManager.StartShared();
+            messageText.text = networkManager.State == NetworkManager.ConnectionState.Failed
+                ? $"接続に失敗しました ({networkManager.LastError})"
+                : networkManager.GetLeaveMessage();
         }
-        else if (inputActions.UI.Cancel.WasPressedThisFrame())
+        if (startButtonLabel != null)
         {
-            SceneManager.LoadScene(titleSceneName);
+            startButtonLabel.text = networkManager.State == NetworkManager.ConnectionState.Failed
+                ? "もう一度マッチング"
+                : "マッチング開始";
+        }
+
+        // 戻るボタンでタイトルへ(メニューが開いているときは、メニューの「戻る」として使われるので無視)
+        if (!MenuController.IsOpen && inputActions.UI.Cancel.WasPressedThisFrame())
+        {
+            OnTitleButton();
         }
     }
 
-    // 部屋にいるとき:決定で Ready の切り替え、戻るで部屋を抜ける
+    // [マッチング開始] ボタンの onClick に設定する
+    // (ルーム番号を実装したら、ここで「ルーム番号の入力画面」を開くように変える)
+    public void OnStartMatchingButton()
+    {
+        NetworkManager networkManager = NetworkManager.Instance;
+        if (networkManager == null) return;
+
+        hasResetFlags = false;
+        isLoadingGame = false;
+        networkManager.StartShared();
+    }
+
+    // [タイトルへ] ボタンの onClick に設定する
+    public void OnTitleButton()
+    {
+        NetworkManager networkManager = NetworkManager.Instance;
+        if (networkManager != null &&
+            (networkManager.State == NetworkManager.ConnectionState.Connected ||
+             networkManager.State == NetworkManager.ConnectionState.Connecting))
+        {
+            return; // 接続中・部屋の中ではタイトルに戻らない(先に部屋を抜ける)
+        }
+        SceneManager.LoadScene(titleSceneName);
+    }
+
+    // ===== 部屋の中 =====
+
     private void UpdateInRoom(NetworkManager networkManager)
     {
         PlayerSession local = PlayerSession.Local;
@@ -95,16 +141,10 @@ public class MatchingController : MonoBehaviour
             hasResetFlags = true;
         }
 
-        // 決定ボタンで Ready を切り替える
-        if (local != null && !isLoadingGame && inputActions.UI.Submit.WasPressedThisFrame())
+        // 戻るボタンで部屋を抜ける(メニューが開いているときは無視)
+        if (!isLoadingGame && !MenuController.IsOpen && inputActions.UI.Cancel.WasPressedThisFrame())
         {
-            local.SetReady(!local.IsReady);
-        }
-
-        //【変更】戻るボタンで部屋を抜ける(相手の画面でも部屋が解散される)
-        if (!isLoadingGame && inputActions.UI.Cancel.WasPressedThisFrame())
-        {
-            networkManager.LeaveMatch(NetworkManager.LeaveReason.SelfLeft);
+            OnLeaveButton();
             return;
         }
 
@@ -114,56 +154,70 @@ public class MatchingController : MonoBehaviour
             isLoadingGame = true;
             networkManager.LoadNetworkScene(gameSceneBuildIndex);
         }
-    }
 
-    private string BuildStatusText(NetworkManager networkManager)
-    {
-        var sb = new StringBuilder();
+        // ゲーム開始の準備中はボタンを押せなくする
+        if (readyButton != null) readyButton.interactable = !isLoadingGame && local != null;
+        if (leaveButton != null) leaveButton.interactable = !isLoadingGame;
 
-        switch (networkManager.State)
+        // ボタンの文字を Ready の状態に合わせる
+        if (readyButtonLabel != null && local != null)
         {
-            case NetworkManager.ConnectionState.Disconnected:
-                //【追加】解散したときの理由を表示する
-                string message = networkManager.GetLeaveMessage();
-                if (!string.IsNullOrEmpty(message))
-                {
-                    sb.AppendLine(message);
-                    sb.AppendLine();
-                }
-                sb.AppendLine("決定: マッチング開始   戻る: タイトルへ");
-                break;
-
-            case NetworkManager.ConnectionState.Connecting:
-                sb.AppendLine("接続中...");
-                break;
-
-            case NetworkManager.ConnectionState.Connected:
-                sb.AppendLine($"部屋: {networkManager.SessionName}  ({networkManager.PlayerCount}/{requiredPlayers})");
-                sb.AppendLine();
-
-                // 全員の Ready の状態を表示する
-                foreach (PlayerSession session in PlayerSession.All)
-                {
-                    string you = session == PlayerSession.Local ? "(あなた)" : "";
-                    string ready = session.IsReady ? "Ready" : "Not Ready";
-                    sb.AppendLine($"{session.ColorName}{you}: {ready}");
-                }
-                if (PlayerSession.All.Count < requiredPlayers)
-                {
-                    sb.AppendLine("相手を待っています...");
-                }
-
-                sb.AppendLine();
-                sb.AppendLine(isLoadingGame ? "ゲームを開始します..." : "決定: Ready 切り替え   戻る: 部屋を抜ける");
-                break;
-
-            case NetworkManager.ConnectionState.Failed:
-                sb.AppendLine($"接続に失敗しました ({networkManager.LastError})");
-                sb.AppendLine();
-                sb.AppendLine("決定: もう一度マッチング   戻る: タイトルへ");
-                break;
+            readyButtonLabel.text = local.IsReady ? "Ready 解除" : "Ready";
         }
 
+        if (roomStatusText != null)
+        {
+            roomStatusText.text = BuildRoomStatus(networkManager);
+        }
+    }
+
+    // [Ready] ボタンの onClick に設定する
+    public void OnReadyButton()
+    {
+        PlayerSession local = PlayerSession.Local;
+        if (local == null || isLoadingGame) return;
+        local.SetReady(!local.IsReady);
+    }
+
+    // [部屋を抜ける] ボタンの onClick に設定する
+    public void OnLeaveButton()
+    {
+        NetworkManager networkManager = NetworkManager.Instance;
+        if (networkManager == null || isLoadingGame) return;
+        networkManager.LeaveMatch(NetworkManager.LeaveReason.SelfLeft);
+    }
+
+    private string BuildRoomStatus(NetworkManager networkManager)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"部屋: {networkManager.SessionName}  ({networkManager.PlayerCount}/{requiredPlayers})");
+        sb.AppendLine();
+
+        foreach (PlayerSession session in PlayerSession.All)
+        {
+            string you = session == PlayerSession.Local ? "(あなた)" : "";
+            string ready = session.IsReady ? "Ready" : "Not Ready";
+            sb.AppendLine($"{session.ColorName}{you}: {ready}");
+        }
+        if (PlayerSession.All.Count < requiredPlayers)
+        {
+            sb.AppendLine("相手を待っています...");
+        }
+        if (isLoadingGame)
+        {
+            sb.AppendLine();
+            sb.AppendLine("ゲームを開始します...");
+        }
         return sb.ToString();
+    }
+
+    // 表示・非表示が変わるときだけ切り替える(毎フレーム SetActive すると、
+    // パネルを開いたときの「最初の項目を選ぶ」処理が何度も動いてしまうため)
+    private static void SetActiveIfChanged(GameObject target, bool active)
+    {
+        if (target != null && target.activeSelf != active)
+        {
+            target.SetActive(active);
+        }
     }
 }

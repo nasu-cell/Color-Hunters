@@ -21,10 +21,29 @@ public class PlayerInputHandler : MonoBehaviour
         // (UI の Map はマッチング待機画面や結果画面で、別のスクリプトが使う)
         inputActions.GamePlay.Enable();
         InputDeviceFilter.Apply(inputActions, deviceMode); //【変更】共通部品で絞り込む
+
+        //【追加】メニューが開いたら GamePlay の Map を止める
+        MenuController.OpenChanged += OnMenuOpenChanged;
+        if (MenuController.IsOpen) OnMenuOpenChanged(true);
     }
     private void OnDisable()
     {
+        MenuController.OpenChanged -= OnMenuOpenChanged; //【追加】
         inputActions.GamePlay.Disable(); //【変更】
+    }
+
+    //【追加】メニューが開いている間は GamePlay の Map を止め、閉じたら戻す
+    private void OnMenuOpenChanged(bool isOpen)
+    {
+        if (isOpen)
+        {
+            inputActions.GamePlay.Disable();
+            controller.SetMoveInput(Vector3.zero, false); // 移動を止める
+        }
+        else
+        {
+            inputActions.GamePlay.Enable();
+        }
     }
     private void OnDestroy()
     {
@@ -83,11 +102,11 @@ public class PlayerInputHandler : MonoBehaviour
             controller.UseItem();
         }
 
-        // ポーズ
-        if (inputActions.GamePlay.Pause.WasPressedThisFrame())
-        {
-            Debug.Log("Pause");
-        }
+        //【削除】メニューは MenuController が UI の Map の Menu(+ボタン)で開くので、ここでは扱わない
+        //if (inputActions.GamePlay.Pause.WasPressedThisFrame())
+        //{
+        //    Debug.Log("Pause");
+        //}
     }
 
     //【削除】ResolveDeviceMode と ApplyDeviceMode は InputDeviceFilter に移した
