@@ -33,7 +33,10 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
     public static NetworkManager Instance { get; private set; }
 
     [Header("接続設定")]
-    [SerializeField] private string defaultSessionName = "ColorHunters_Dev"; // ルーム番号を入れるまでの仮の部屋名
+    [SerializeField] private string defaultSessionName = "ColorHunters_Dev"; // ルーム番号を使わないとき(テスト再生)の仮の部屋名
+    //【追加】ルーム番号の前に付ける文字。部屋名は「sessionPrefix + ルーム番号」になる
+    // ゲームの中身を大きく変えたら v2, v3 … と変えると、古い版の人と同じ部屋に入らなくなる
+    [SerializeField] private string sessionPrefix = "ColorHunters_v1_";
     [SerializeField] private int maxPlayers = 2;                            // 1部屋の最大人数
     [SerializeField] private string titleSceneName = "TitleScene";
     [SerializeField] private string matchingSceneName = "MatchingScene"; //【追加】解散したあとに戻るシーン
@@ -54,6 +57,10 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
     public string LastError { get; private set; }
     //【追加】最後に部屋を抜けた理由
     public LeaveReason LastLeaveReason { get; private set; } = LeaveReason.None;
+    //【追加】最後に入ろうとした部屋のルーム番号(仮の部屋名で入ったときは空)
+    public string RoomNumber { get; private set; } = "";
+    //【追加】最後に失敗した理由
+    public ShutdownReason LastFailReason { get; private set; } = ShutdownReason.Ok;
 
     private bool isLeaving; //【追加】抜ける処理の途中か(二重に処理しないため)
 
@@ -91,10 +98,20 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
         if (Instance == this) Instance = null;
     }
 
+    //【追加】ルーム番号の部屋に参加する(同じ番号を入れた人どうしが同じ部屋に入る)
+    public void StartWithRoomNumber(string roomNumber)
+    {
+        if (State == ConnectionState.Connecting || State == ConnectionState.Connected) return;
+        StartShared(sessionPrefix + roomNumber);
+        RoomNumber = roomNumber; // StartShared の中で消されるので、呼んだあとに入れる
+    }
+
     //【変更】Sharedモードで部屋に参加する(sessionName を省略すると仮の部屋名を使う)
     public async void StartShared(string sessionName = null)
     {
         if (State == ConnectionState.Connecting || State == ConnectionState.Connected) return;
+        RoomNumber = "";                     //【追加】ルーム番号は StartWithRoomNumber が入れ直す
+        LastFailReason = ShutdownReason.Ok;  //【追加】
 
         State = ConnectionState.Connecting;
         LastError = "";
@@ -148,6 +165,7 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
         {
             State = ConnectionState.Failed;
             LastError = result.ShutdownReason.ToString();
+            LastFailReason = result.ShutdownReason; //【追加】
             Runner = null; // 失敗した Runner は自動で消える
             Debug.LogError($"[Network] 接続失敗: {LastError}");
         }
@@ -198,6 +216,18 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
             case LeaveReason.OpponentLeft: return "相手が退出したため、部屋を解散しました";
             case LeaveReason.ConnectionLost: return "通信が切断されました";
             default: return "";
+        }
+    }
+
+    //【追加】接続に失敗した理由をメッセージにする
+    public string GetFailMessage()
+    {
+        switch (LastFailReason)
+        {
+            case ShutdownReason.GameIsFull:
+                return "この部屋は満員です。別のルーム番号を入れてください";
+            default:
+                return $"接続に失敗しました ({LastError})";
         }
     }
 

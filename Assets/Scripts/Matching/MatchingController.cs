@@ -7,6 +7,7 @@ using UnityEngine.UI;
 // マッチング待機画面
 //【変更】ボタン方式にした。状態ごとにパネルを切り替える
 // ・未接続/失敗:[マッチング開始] [タイトルへ]   戻るボタン = タイトルへ
+//【追加】・ルーム番号:[0〜9] [消す] [ランダム] [決定] [戻る]   戻るボタン = 1文字消す(空なら閉じる)
 // ・接続中     :表示のみ
 // ・部屋の中   :[Ready / Ready 解除] [部屋を抜ける]   戻るボタン = 部屋を抜ける
 // ・マスタークライアントは「2人そろって2人とも Ready」ならゲームシーンへ切り替える
@@ -16,6 +17,7 @@ public class MatchingController : MonoBehaviour
     [SerializeField] private GameObject notConnectedPanel; // 未接続・接続失敗のとき
     [SerializeField] private GameObject connectingPanel;   // 接続中
     [SerializeField] private GameObject roomPanel;         // 部屋の中
+    [SerializeField] private RoomNumberPanel roomNumberPanel; //【追加】ルーム番号の入力
 
     [Header("表示")]
     [SerializeField] private TMP_Text messageText;          // 未接続パネルのメッセージ
@@ -33,10 +35,18 @@ public class MatchingController : MonoBehaviour
     private PlayerInputActions inputActions; // 戻るボタン(Cancel)を見るためだけに使う
     private bool isLoadingGame;  // 二重にシーンを切り替えないためのフラグ
     private bool hasResetFlags;  // この画面に来てから Ready をリセットしたか
+    private bool isEnteringRoomNumber; //【追加】ルーム番号の入力画面を開いているか
 
     private void Awake()
     {
         inputActions = new PlayerInputActions();
+
+        //【追加】ルーム番号の入力画面からの通知を受け取る
+        if (roomNumberPanel != null)
+        {
+            roomNumberPanel.Confirmed += OnRoomNumberConfirmed;
+            roomNumberPanel.Canceled += CloseRoomNumber;
+        }
     }
 
     private void OnEnable()
@@ -53,6 +63,12 @@ public class MatchingController : MonoBehaviour
     private void OnDestroy()
     {
         inputActions.Dispose();
+
+        if (roomNumberPanel != null)
+        {
+            roomNumberPanel.Confirmed -= OnRoomNumberConfirmed;
+            roomNumberPanel.Canceled -= CloseRoomNumber;
+        }
     }
 
     private void Update()
@@ -65,7 +81,12 @@ public class MatchingController : MonoBehaviour
         // 状態に合わせてパネルを切り替える
         bool notConnected = state == NetworkManager.ConnectionState.Disconnected ||
                             state == NetworkManager.ConnectionState.Failed;
-        SetActiveIfChanged(notConnectedPanel, notConnected);
+        //【変更】未接続のときは「未接続パネル」と「ルーム番号の入力」のどちらかを出す
+        SetActiveIfChanged(notConnectedPanel, notConnected && !isEnteringRoomNumber);
+        if (roomNumberPanel != null)
+        {
+            SetActiveIfChanged(roomNumberPanel.gameObject, notConnected && isEnteringRoomNumber);
+        }
         SetActiveIfChanged(connectingPanel, state == NetworkManager.ConnectionState.Connecting);
         SetActiveIfChanged(roomPanel, state == NetworkManager.ConnectionState.Connected);
 
@@ -83,10 +104,21 @@ public class MatchingController : MonoBehaviour
 
     private void UpdateNotConnected(NetworkManager networkManager)
     {
+        //【追加】ルーム番号の入力中:戻るボタンは「1文字消す(空なら閉じる)」
+        if (isEnteringRoomNumber)
+        {
+            if (!MenuController.IsOpen && inputActions.UI.Cancel.WasPressedThisFrame())
+            {
+                roomNumberPanel.HandleCancel();
+            }
+            return;
+        }
+
         if (messageText != null)
         {
+            //【変更】失敗の理由は NetworkManager がわかりやすい文にする(満員 など)
             messageText.text = networkManager.State == NetworkManager.ConnectionState.Failed
-                ? $"接続に失敗しました ({networkManager.LastError})"
+                ? networkManager.GetFailMessage()
                 : networkManager.GetLeaveMessage();
         }
         if (startButtonLabel != null)
@@ -104,15 +136,52 @@ public class MatchingController : MonoBehaviour
     }
 
     // [マッチング開始] ボタンの onClick に設定する
-    // (ルーム番号を実装したら、ここで「ルーム番号の入力画面」を開くように変える)
+    //【変更】すぐに接続せず、ルーム番号の入力画面を開く
     public void OnStartMatchingButton()
+    {
+        NetworkManager networkManager = NetworkManager.Instance;
+        if (networkManager == null) return;
+
+        // ルーム番号の画面を置いていないときは、今までどおり仮の部屋名で接続する
+        if (roomNumberPanel == null)
+        {
+            StartMatching(null);
+            return;
+        }
+
+        isEnteringRoomNumber = true;
+        roomNumberPanel.Open(networkManager.RoomNumber); // 前に入れた番号を最初から入れておく
+    }
+
+    //【追加】ルーム番号の入力画面で [決定] が押された
+    private void OnRoomNumberConfirmed(string roomNumber)
+    {
+        isEnteringRoomNumber = false;
+        StartMatching(roomNumber);
+    }
+
+    //【追加】ルーム番号の入力画面を閉じて、未接続パネルに戻る
+    private void CloseRoomNumber()
+    {
+        isEnteringRoomNumber = false;
+    }
+
+    //【追加】接続を始める(roomNumber が null なら仮の部屋名)
+    private void StartMatching(string roomNumber)
     {
         NetworkManager networkManager = NetworkManager.Instance;
         if (networkManager == null) return;
 
         hasResetFlags = false;
         isLoadingGame = false;
-        networkManager.StartShared();
+        if (string.IsNullOrEmpty(roomNumber))
+        {
+            networkManager.StartShared();
+        }
+        else
+        {
+            networkManager.StartWithRoomNumber(roomNumber);
+        }
     }
 
     // [タイトルへ] ボタンの onClick に設定する
@@ -190,7 +259,9 @@ public class MatchingController : MonoBehaviour
     private string BuildRoomStatus(NetworkManager networkManager)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"部屋: {networkManager.SessionName}  ({networkManager.PlayerCount}/{requiredPlayers})");
+        //【変更】部屋名の代わりにルーム番号を出す(仮の部屋名で入ったときは部屋名)
+        string room = string.IsNullOrEmpty(networkManager.RoomNumber) ? networkManager.SessionName : networkManager.RoomNumber;
+        sb.AppendLine($"ルーム番号: {room}  ({networkManager.PlayerCount}/{requiredPlayers})");
         sb.AppendLine();
 
         foreach (PlayerSession session in PlayerSession.All)
