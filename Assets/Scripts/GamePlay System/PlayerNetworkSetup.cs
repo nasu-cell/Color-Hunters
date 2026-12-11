@@ -27,7 +27,8 @@ public class PlayerNetworkSetup : NetworkBehaviour
             // 自分のプレイヤー: 入力を受け付け、カメラを追従させる
             inputHandler.enabled = true;
 
-            CameraController cam = FindFirstObjectByType<CameraController>();
+            //【変更】FindFirstObjectByType → FindAnyObjectByType(シーンに1つしかないので結果は同じ)
+            CameraController cam = FindAnyObjectByType<CameraController>();
             if (cam != null)
             {
                 cam.SetTarget(transform);

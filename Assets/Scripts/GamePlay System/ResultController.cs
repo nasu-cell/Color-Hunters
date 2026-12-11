@@ -72,15 +72,16 @@ public class ResultController : MonoBehaviour
         if (networkManager == null || networkManager.Runner == null) return;
         NetworkRunner runner = networkManager.Runner;
 
-        foreach (PlayerController player in FindObjectsByType<PlayerController>(FindObjectsSortMode.None))
+        //【変更】FindObjectsByType(FindObjectsSortMode.None) → FindObjectsByType()(並び順は使っていないので結果は同じ)
+        foreach (PlayerController player in FindObjectsByType<PlayerController>())
         {
             DespawnIfMine(runner, player);
         }
-        foreach (PaintMine mine in FindObjectsByType<PaintMine>(FindObjectsSortMode.None))
+        foreach (PaintMine mine in FindObjectsByType<PaintMine>())
         {
             DespawnIfMine(runner, mine);
         }
-        foreach (EnergyBullet bullet in FindObjectsByType<EnergyBullet>(FindObjectsSortMode.None))
+        foreach (EnergyBullet bullet in FindObjectsByType<EnergyBullet>())
         {
             DespawnIfMine(runner, bullet);
         }
