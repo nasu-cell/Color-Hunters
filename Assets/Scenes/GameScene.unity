@@ -481,7 +481,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: New Text
+  m_text: "\u30DC\u30BF\u30F3\u5F85\u6A5F\u753B\u9762"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ee8c01a9b5b357f4f868c8999216ecbc, type: 2}
   m_sharedMaterial: {fileID: 9106043619846126685, guid: ee8c01a9b5b357f4f868c8999216ecbc, type: 2}
@@ -23690,6 +23690,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkManager
   defaultSessionName: ColorHunters_Dev
+  sessionPrefix: ColorHunters_v1_
   maxPlayers: 2
   titleSceneName: TitleScene
   matchingSceneName: MatchingScene
