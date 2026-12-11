@@ -278,7 +278,11 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
     public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason) { }
     public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
     public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason) { }
+    //【変更】SimulationMessagePtr は Fusion で「もう使われていない」扱いだが、
+    // INetworkRunnerCallbacks に残っているので消せない。警告だけを出さないようにする
+#pragma warning disable CS0618
     public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message) { }
+#pragma warning restore CS0618
     public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
     public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
     public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
@@ -292,7 +296,7 @@ public class NetworkManager : MonoBehaviour, INetworkRunnerCallbacks
         Debug.Log($"[Network] シーンの読み込み完了: {SceneManager.GetActiveScene().name}");
 
         // ゲームシーンなら、自分のキャラを生成する
-        PlayerSpawner spawner = FindFirstObjectByType<PlayerSpawner>();
+        PlayerSpawner spawner = FindAnyObjectByType<PlayerSpawner>();
         if (spawner != null)
         {
             spawner.SpawnLocalPlayer(runner);

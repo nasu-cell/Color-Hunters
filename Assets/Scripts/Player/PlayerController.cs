@@ -60,7 +60,12 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
 
     [Header("外部から参照するもの")]
     public PlayerState CurrentState => currentState;
-    public bool IsDashing => isDashing;
+    //【変更】相手のキャラでも「ダッシュ中か」がわかるように、[Networked] の値を返す
+    // (相手のキャラでは PlayerController が止まっているため、isDashing は更新されない)
+    public bool IsDashing => (Object != null && Object.IsValid) ? (bool)IsDashingNet : isDashing;
+
+    //【追加】ダッシュ中かどうかを相手に届ける(ダッシュのエフェクトを相手の画面でも出すため)
+    [Networked] private NetworkBool IsDashingNet { get; set; }
     void Awake()
     {
         animationController = GetComponent<PlayerAnimationController>();
@@ -106,6 +111,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
 
             //走れってるか判定
             isDashing = playerStatus.IsDashUnlimited || (canDash && isDashPressed);
+            IsDashingNet = isDashing; //【追加】相手に届ける
 
             Vector3 velocity = Vector3.zero;
 
@@ -396,6 +402,26 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         }
         StartKnockback(attackerPosition, power, upPower);
         playerStatus.Damage(damage);
+    }
+
+    //【追加】アイテムを受け取る(マスタークライアントから、このキャラの持ち主のPCに届く)
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_ReceiveItem(ItemType itemType)
+    {
+        Debug.Log($"[Item] {name} が {itemType} を受け取った");
+
+        switch (itemType)
+        {
+            case ItemType.Dash:
+                playerInventory.GetDashItem();
+                break;
+            case ItemType.PaintRange:
+                playerInventory.GetPaintItem();
+                break;
+            case ItemType.Shockwave:
+                playerInventory.GetShockwaveItem();
+                break;
+        }
     }
 
     //【追加】リスポーンの判定と待ち時間の処理(自分のキャラの FixedUpdateNetwork から呼ばれる)

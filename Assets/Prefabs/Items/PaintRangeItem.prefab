@@ -84,6 +84,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4cf0ddf15379a1e4683e83a660034947, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1832653923841641370}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4cf0ddf15379a1e4683e83a660034947, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8704134503468835286}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4cf0ddf15379a1e4683e83a660034947, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -3908447089632648879}
   m_SourcePrefab: {fileID: 100100000, guid: 4cf0ddf15379a1e4683e83a660034947, type: 3}
 --- !u!1 &6107324965761280889 stripped
 GameObject:
@@ -176,3 +182,65 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.89931387, y: 2.3902721, z: 0.89931387}
   m_Center: {x: 0, y: 0.00000017881393, z: 0}
+--- !u!114 &8704134503468835286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6107324965761280889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3095455435
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262402
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: -3908447089632648879}
+  - {fileID: 9155443289407267311}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &-3908447089632648879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6107324965761280889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  ConfigFlags: 0
+  PhysicsSettings:
+    ForecastEnabled: 1
+    DebugPhysics: 0
+    GravityForecast: 2
+    MaxExtrapolationTime: 0.15
+    MinLinearDetectedError: 0.02
+    MinAngularDetectedError: 3
+    DeadzoneVelocityMode: 0
+    MaxLinearError: 0
+    MaxAngularError: 0
+    LowCorrectionProgressThreshold: 0.015
+    HighErrorSimilarityThreshold: 1
+    MaxErrorTotalTime: 0.5
+    MaxRemoteSleepIgnoreTime: 0.5
+    ErrorCorrectionType: 0
+    LinearVelCorrectionMul: 1
+    AngularVelCorrectionMul: 1
+    PositionCorrectionLerp: 0.15
+    RotationCorrectionLerp: 0.15
+    Spring: 75
+    Damper: 2
+    MinImpactfulCollisionAlignment: 0.3
+    ImpactStartCorrectionTime: 0.1
+    ImpactCorrectionTimeComplete: 0.3

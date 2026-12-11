@@ -131,6 +131,44 @@ public class TileManager : NetworkBehaviour //【変更】MonoBehaviour → Netw
         return Color.white;
     }
 
+#if UNITY_EDITOR
+    //【追加】ステージ作り用:シーンにあるタイルを全部集めて、tiles の一覧を作り直す
+    // TileManager の右上の「⋮」→「シーンのタイルを集める」で実行する(エディタで使うだけ)
+    // ・タイルを置いた・消したあとは、必ず実行する
+    // ・位置の順(奥行き Z → 横 X → 高さ Y)に並べるので、毎回同じ順番になる
+    // ・一覧はシーンに保存されるので、全員のPCで同じ番号になる
+    [ContextMenu("シーンのタイルを集める")]
+    private void CollectTilesInScene()
+    {
+        Tile[] found = FindObjectsByType<Tile>(FindObjectsInactive.Include);
+
+        var list = new List<Tile>(found);
+        list.Sort((a, b) =>
+        {
+            Vector3 pa = a.transform.position;
+            Vector3 pb = b.transform.position;
+            int c = Mathf.RoundToInt(pa.z * 100).CompareTo(Mathf.RoundToInt(pb.z * 100));
+            if (c != 0) return c;
+            c = Mathf.RoundToInt(pa.x * 100).CompareTo(Mathf.RoundToInt(pb.x * 100));
+            if (c != 0) return c;
+            return Mathf.RoundToInt(pa.y * 100).CompareTo(Mathf.RoundToInt(pb.y * 100));
+        });
+
+        UnityEditor.Undo.RecordObject(this, "シーンのタイルを集める");
+        tiles = list;
+        UnityEditor.EditorUtility.SetDirty(this); // 変更をシーンに保存させる
+
+        if (tiles.Count > MaxTiles)
+        {
+            Debug.LogError($"[Tile] タイルが {tiles.Count} 枚あります。MaxTiles({MaxTiles})を超えているので、増やしてください");
+        }
+        else
+        {
+            Debug.Log($"[Tile] タイルを {tiles.Count} 枚集めました(上限 {MaxTiles} 枚)");
+        }
+    }
+#endif
+
     //【変更】数えるときは、全員で共通の「持ち主の一覧」を使う
     public int GetOwnedTileCount(int playerId)
     {
