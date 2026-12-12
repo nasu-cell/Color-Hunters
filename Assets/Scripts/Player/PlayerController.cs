@@ -54,6 +54,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
     private PlayerMineController mineController; //地雷の設置状況
     private PlayerInventory playerInventory;
     private NetworkTransform networkTransform; //【追加】ワープ(Teleport)に使う
+    private PlayerSound playerSound; //【追加】SE を鳴らす(両方の画面で鳴る)
     private HashSet<PlayerController> hitPlayersController = new HashSet<PlayerController>();
     private HashSet<PlayerStatus> hitPlayersStatus = new HashSet<PlayerStatus>();
     private CancellationTokenSource attackCancellation;
@@ -74,6 +75,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         mineController = GetComponent<PlayerMineController>();
         playerInventory = GetComponent<PlayerInventory>();
         networkTransform = GetComponent<NetworkTransform>(); //【追加】
+        playerSound = GetComponent<PlayerSound>(); //【追加】
     }
     //【変更】Update → FixedUpdateNetwork（Fusionのtickごとに呼ばれる）
     // この直後にNetworkTransformが位置を記録するので、移動後の位置が確実に相手へ送られる
@@ -204,6 +206,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         }
         currentState = PlayerState.Attacking;
         animationController.PlayAttack();
+        playerSound?.NotifyPunch(); //【追加】SE
     }
     public void StartAttackHitbox()
     {
@@ -285,6 +288,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         }
         animationController.PlayJump();
         verticalVelocity = jumpPower;
+        playerSound?.NotifyJump(); //【追加】SE
     }
 
     //射撃処理
@@ -319,6 +323,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
                 obj.GetComponent<EnergyBullet>().Initialize(chargeRate, ownerId, shotDirection);
             }
         );
+        playerSound?.NotifyShot(); //【追加】SE
         //EnergyBullet energyBullet = Instantiate(energyBulletPrefab, shotPoint.position, Quaternion.LookRotation(transform.forward)).GetComponent<EnergyBullet>();
         //energyBullet.Initialize(chargeRate, playerStatus.PlayerId, transform.forward);
 
@@ -362,6 +367,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
             return;
         }
 
+        playerSound?.NotifyShockwave(); //【追加】SE
         ShockwaveItem item = Instantiate(shockwaveItem, transform.position, shockwaveItem.transform.rotation).GetComponent<ShockwaveItem>();
         item.Initialize(playerStatus.PlayerId, playerStatus.PlayerColor);
 
@@ -409,6 +415,7 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
     public void RPC_ReceiveItem(ItemType itemType)
     {
         Debug.Log($"[Item] {name} が {itemType} を受け取った");
+        playerSound?.NotifyItem(); //【追加】SE
 
         switch (itemType)
         {
@@ -443,12 +450,25 @@ public class PlayerController : NetworkBehaviour //【変更】MonoBehaviour →
         RespawnManager respawnManager = RespawnManager.Instance;
         if (respawnManager == null) return false;
 
-        // HPが0になった、または落下した
-        if (playerStatus.CurrentHP <= 0f || transform.position.y < respawnManager.FallY)
+        //【変更】HPが0になったときと、落下したときで、鳴らす SE を分ける
+        if (playerStatus.CurrentHP <= 0f)
         {
+            playerSound?.NotifyKnockOut(); // 撃墜
             StartRespawn();
             return true;
         }
+        if (transform.position.y < respawnManager.FallY)
+        {
+            playerSound?.NotifyFall(); // 落下
+            StartRespawn();
+            return true;
+        }
+        //// HPが0になった、または落下した
+        //if (playerStatus.CurrentHP <= 0f || transform.position.y < respawnManager.FallY)
+        //{
+        //    StartRespawn();
+        //    return true;
+        //}
         return false;
     }
 

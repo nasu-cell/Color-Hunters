@@ -56,6 +56,14 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5841507965544176087, guid: 3be434f89bab24c48be9ef062324528b, type: 3}
+      propertyPath: paintRange.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5841507965544176087, guid: 3be434f89bab24c48be9ef062324528b, type: 3}
+      propertyPath: paintRange.z
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 9020145032678137414, guid: 3be434f89bab24c48be9ef062324528b, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
@@ -76,6 +84,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2343563292406275718, guid: 3be434f89bab24c48be9ef062324528b, type: 3}
       insertIndex: -1
       addedObject: {fileID: -6778089522831835858}
+    - targetCorrespondingSourceObject: {fileID: 2343563292406275718, guid: 3be434f89bab24c48be9ef062324528b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -3562146152486482142}
   m_SourcePrefab: {fileID: 100100000, guid: 3be434f89bab24c48be9ef062324528b, type: 3}
 --- !u!1 &485527561238631259 stripped
 GameObject:
@@ -106,6 +117,7 @@ MonoBehaviour:
   - {fileID: 3755625567108481907}
   - {fileID: 5096373492361251039}
   - {fileID: -6778089522831835858}
+  - {fileID: -3562146152486482142}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &-5524440554203034185
 MonoBehaviour:
@@ -178,6 +190,27 @@ MonoBehaviour:
   StateHashes: 000000002b1a167c7940695574c37e9447705ba381502ce8c2fe1feb28a981077af3fe2ef4b8d4522a1395316fac1bc85c1f3eff
   TriggerHashes: 0000000028a981070d286c40
   TotalWords: 2
+--- !u!114 &-3562146152486482142
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485527561238631259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06203aaa4960b0a4aa439547743d2001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSound
+  jumpSE: {fileID: 8300000, guid: 3ab47fa8615cd584d9c24712bed2972f, type: 3}
+  itemSE: {fileID: 8300000, guid: 28c8aa2ad485dcb4f989756d0688705c, type: 3}
+  punchSE: {fileID: 8300000, guid: 536d3fedda9e33044a2774376d32187d, type: 3}
+  shotSE: {fileID: 8300000, guid: de66e7ecd037fa641849cfe10eb07903, type: 3}
+  fallSE: {fileID: 8300000, guid: fa59974616670d643bc44af2a527bd51, type: 3}
+  knockOutSE: {fileID: 8300000, guid: 6355c5222f6185a40bc2fb93919004de, type: 3}
+  mineExplosionSE: {fileID: 8300000, guid: e83cb90fb3dba1d48aa7e528ec8cb39d, type: 3}
+  shockwaveSE: {fileID: 8300000, guid: e83cb90fb3dba1d48aa7e528ec8cb39d, type: 3}
+  remoteVolume: 0.8
 --- !u!114 &3755625567108481907 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1307270213887020718, guid: 3be434f89bab24c48be9ef062324528b, type: 3}

@@ -1547,6 +1547,7 @@ GameObject:
   - component: {fileID: 939297853718576446}
   - component: {fileID: 4363479630741345980}
   - component: {fileID: 4306186017195243605}
+  - component: {fileID: 7295548158119822462}
   m_Layer: 5
   m_Name: SESlider
   m_TagString: Untagged
@@ -1647,6 +1648,21 @@ MonoBehaviour:
   m_FlexibleWidth: 1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!114 &7295548158119822462
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6500786457429156262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 134d1ee56b8898843899ef30b95df5d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VolumeSlider
+  type: 1
+  valueText: {fileID: 4275688121503114647}
+  previewSE: {fileID: 8300000, guid: 8eaef41bf2a0ece4bb92f3f311c78be9, type: 3}
 --- !u!1 &6586498201667195602
 GameObject:
   m_ObjectHideFlags: 0
@@ -2445,6 +2461,7 @@ GameObject:
   - component: {fileID: 6328126816605356262}
   - component: {fileID: 4079350607685296565}
   - component: {fileID: 7701355113835019750}
+  - component: {fileID: 1327730285469480748}
   m_Layer: 5
   m_Name: BGMSlider
   m_TagString: Untagged
@@ -2545,6 +2562,21 @@ MonoBehaviour:
   m_FlexibleWidth: 1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!114 &1327730285469480748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8143513094214661954}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 134d1ee56b8898843899ef30b95df5d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VolumeSlider
+  type: 0
+  valueText: {fileID: 4415214297815638970}
+  previewSE: {fileID: 0}
 --- !u!1 &8618308408740196377
 GameObject:
   m_ObjectHideFlags: 0

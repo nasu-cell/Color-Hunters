@@ -35,13 +35,35 @@ public class PlayerSession : NetworkBehaviour
         if (HasStateAuthority)
         {
             Local = this;
-            // 参加した順番で赤・青を決める(1人目=赤, 2人目=青)
-            Slot = Runner.LocalPlayer.AsIndex % 2;
+            //【変更】赤・青は FixedUpdateNetwork で決める(下を参照)
+            // 以前は「プレイヤー番号の偶数・奇数」で決めていたが、番号は入り直すたびに増えるので、
+            // 2人とも同じ色(同じ出現位置)になることがあった
+            //Slot = Runner.LocalPlayer.AsIndex % 2;
+            Slot = 0;
             IsReady = false;
         }
 
         name = $"PlayerSession_{Object.StateAuthority}";
         Debug.Log($"[Session] {name} が参加 ({(HasStateAuthority ? "自分" : "相手")})");
+    }
+
+    //【追加】赤・青を決める(自分の PlayerSession だけが、自分の Slot を書き込む)
+    // 部屋にいる人を「プレイヤー番号の小さい順」に並べて、自分が何番目かを Slot にする
+    // → 番号が小さい方(先に入った方)が赤、大きい方が青。2人とも同じ計算をするので、必ず別の色になる
+    public override void FixedUpdateNetwork()
+    {
+        if (!HasStateAuthority) return;
+
+        int myNumber = Object.StateAuthority.PlayerId;
+        int rank = 0;
+        foreach (PlayerSession other in All)
+        {
+            if (other == this || other.Object == null || !other.Object.IsValid) continue;
+            if (other.Object.StateAuthority.PlayerId < myNumber) rank++;
+        }
+
+        int newSlot = rank % 2;
+        if (Slot != newSlot) Slot = newSlot;
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)
