@@ -93,6 +93,7 @@ public class PaintMine : NetworkBehaviour //【変更】MonoBehaviour → Networ
         PaintTiles(center, halfExtents);
 
         ownerMineController.RemoveMine(this);
+        PlayerSound.Local?.NotifyMineExplosion(); //【追加】SE(地雷の持ち主のキャラから両方の画面に鳴らす)
         Runner.Despawn(Object); // 全員の画面から消える
     }
 
