@@ -58,7 +58,7 @@
 
 ### ブラウザでプレイ
 
-UnityRoomでデモ版を公開しています：[こちらからプレイ](https://unityroom.com/games/colorhunters-demo)
+unityroomでデモ版を公開しています：[こちらからプレイ](https://unityroom.com/games/colorhunters-demo)
 
 ### プレイ動画
 
