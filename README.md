@@ -2,10 +2,7 @@
 
 ステージのタイルを自分の色で塗り広げ、制限時間内により多くの面積を獲得した方が勝つ **1 対 1 のオンライン対戦陣取りアクション** です。
 パンチ・チャージショット・地雷・アイテムで相手を妨害しながら、陣地を奪い合います。
-
-> *(代表画像をここに追加)*
-
----
+  <img src="Images/colorhunters-title.png" alt="ColorHuntersのプレイ画面" width="700">
 
 ## 目次
 
@@ -348,8 +345,8 @@ Assets/
 ---
 
 ## スクリーンショット
-
-> *(作品の魅力や実装機能が伝わる画像をここに追加)*
+  <img src="Images/colorhunters-1.png" alt="ColorHuntersのプレイ画面" width="700">
+  <img src="Images/colorhunters-2.png" alt="ColorHuntersのプレイ画面" width="700">
 
 ---
 
