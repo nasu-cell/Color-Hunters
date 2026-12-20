@@ -62,7 +62,7 @@ unityroomでデモ版を公開しています：[こちらからプレイ](https
 
 ### プレイ動画
 
-> *(YouTube のプレイ動画リンクをここに追加)*
+> [![デモ動画](https://img.youtube.com/vi/2F9Oz7VM_CY/0.jpg)](https://www.youtube.com/watch?v=2F9Oz7VM_CY)
 
 ### 動作環境
 
