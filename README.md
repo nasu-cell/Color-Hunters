@@ -351,18 +351,18 @@ Assets/
 
 ## 使用アセット
 
-| 素材名 | 提供元 | 用途 | ライセンス |
-|--------|--------|------|------------|
-| Photon Fusion 2 | Exit Games | オンライン通信 | Photon SDK License |
-| UniTask | Cysharp | 非同期処理 | MIT License |
-| ParrelSync | VeriorPies | 1 台の PC でのマルチプレイ検証 | MIT License |
-| FREE Low Poly Human(LowPoly Characters) | *(記入)* | プレイヤーキャラクター | Unity Asset Store EULA |
-| Particle Pack | Unity Technologies | エフェクト | Unity Asset Store EULA |
-| BTM Items Gems | *(記入)* | アイテムのモデル | Unity Asset Store EULA |
-| 8Bit Music - 062022 | GWriterStudio | BGM | Unity Asset Store EULA |
-| Action RPG Battle Music | *(記入)* | BGM | Unity Asset Store EULA |
-| Casual Game Sounds U6 | *(記入)* | SE | 同梱の license.pdf に準拠 |
-| Deadly Kombat Free version | *(記入)* | 打撃 SE | Unity Asset Store EULA |
-| *(フォント名を記入)* | *(記入)* | UI フォント(`font_1_kokumr`) | *(記入)* |
+| 素材名 | 用途 | ライセンス |
+|--------|------|------------|
+| Photon Fusion 2 | オンライン通信 | Photon SDK License |
+| UniTask | 非同期処理 | MIT License |
+| ParrelSync | 1 台の PC でのマルチプレイ検証 | MIT License |
+| FREE Low Poly Human(LowPoly Characters) | プレイヤーキャラクター | Unity Asset Store EULA |
+| Particle Pack | エフェクト | Unity Asset Store EULA |
+| BTM Items Gems | アイテムのモデル | Unity Asset Store EULA |
+| 8Bit Music - 062022 | BGM | Unity Asset Store EULA |
+| Action RPG Battle Music | BGM | Unity Asset Store EULA |
+| Casual Game Sounds U6 | SE | 同梱の license.pdf に準拠 |
+| Deadly Kombat Free version | 打撃 SE | Unity Asset Store EULA |
+
 
 本プロジェクトに含まれるサードパーティアセットは、各提供元のライセンスに従います。
